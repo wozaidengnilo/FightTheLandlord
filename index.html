@@ -1,0 +1,20 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>云间斗地主 · 经典三人场</title>
+<link rel="icon" href="assets/cat0.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:Brush;src:url('assets/brush.woff2') format('woff2');font-display:swap}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;margin:0;background:#083736;color:#fae3a6;touch-action:none}
+canvas{display:block;outline:none;touch-action:none}
+#loading{position:fixed;inset:0;display:grid;place-content:center;text-align:center;font:52px Brush,KaiTi,serif;z-index:5;background:radial-gradient(ellipse,#1f7463,#032a31);letter-spacing:5px}
+#loading small{font:16px 'Microsoft YaHei',sans-serif;margin-top:22px;letter-spacing:2px}
+</style></head>
+<body>
+<canvas id="gameCanvas" width="1600" height="900" aria-label="斗地主牌桌，点按或滑动选择手牌"></canvas>
+<div id="loading">云间斗地主<small>正在洗牌…</small></div>
+<script src="vendor/cocos2d-js-3.17.js"></script>
+<script src="src/rules.js"></script>
+<script src="src/art.js"></script>
+<script src="src/game.js"></script>
+</body></html>
