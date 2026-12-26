@@ -3,8 +3,6 @@
     circleButton,icon,button,card,background,tray,gold,pale,font,brush} = Art;
   const {Round, identify, beats, options, types} = Landlord;
   const names = ['我','阿墨','桃夭']; // clockwise on screen: player, left, right
-  const sounds = ['card-fan-1','card-slide-2','card-place-2','chips-stack-1','chip-lay-2']
-    .map(file => new Audio(`assets/Audio/${file}.ogg`));
   const read = key => { try {return localStorage.getItem('cloud.'+key);} catch {return null;} };
   const save = (key,v) => { try {localStorage.setItem('cloud.'+key,v);} catch {} };
   const H = 900;
@@ -81,7 +79,7 @@
   const Table = cc.Layer.extend({
     ctor:function() {
       this._super();
-      this.muted=read('muted')==='true';
+      this.audio=new TableAudio(read('muted')==='true');
       this.score=Number(read('score'))||0;
       this.number=1;
       this.counter=false;
@@ -109,18 +107,14 @@
       this.buildTable();this.layoutHand();this.drawHUD();
       if(this.modal) this.open(this.modal);
     },
-    sound:function(i) {
-      if(this.muted) return;
-      const clip=sounds[i];clip.volume=.45;
-      clip.currentTime=0;clip.play().catch(()=>{});
-    },
     deal:function(first) {
       this.overlay?.removeFromParent();this.overlay=null;
       this.modal=null;this.gesture=null;this.auto=false;
+      this.audio.clearSpeech();
       this.r=new Round(first);
       this.selected.clear();this.note='';this.hintIndex=0;
       this.handNodesReset();this.layoutHand('deal');this.drawHUD();
-      this.delay=.95;this.sound(0);
+      this.delay=.95;this.audio.effect(0);
     },
     handNodesReset:function() {
       for(const item of this.cards.values()) item.node.removeFromParent();
@@ -172,7 +166,7 @@
       g.clearRect(0,0,w+2,H+2);
       this.hot=[];
       tray(g,m,r);
-      ['reset',this.muted?'mute':'sound','help'].forEach((id,i)=>{
+      ['reset',this.audio.muted?'mute':'sound','help'].forEach((id,i)=>{
         const x=w-54-i*76;
         circleButton(g,x,54,id);this.hot.push({id,x,y:54,w:64,h:64});
       });
@@ -188,10 +182,10 @@
       else if(r.phase!=='over') {
         if (bid) {
           if(mine) {
-            title(g,m,386,'请叫分',56);
-            for (let i=0;i<4;i++) this.addButton(g,'bid'+i,m+(i-1.5)*181,492,158,i?`${i} 分`:'不叫',!i?'jade':i<=r.base?'off':i===3?'orange':'gold');
+            title(g,m,386,r.base?'请抢地主':'请叫分',56);
+            for (let i=0;i<4;i++) this.addButton(g,'bid'+i,m+(i-1.5)*181,492,158,i?`${i} 分`:r.base?'不抢':'不叫',!i?'jade':i<=r.base?'off':i===3?'orange':'gold');
           } else {
-            txt(g,`${names[r.turn]}正在叫分…`,m,399,29,pale,600,font,'center','#123e39',4);
+            txt(g,`${names[r.turn]}正在${r.base?'抢地主':'叫分'}…`,m,399,29,pale,600,font,'center','#123e39',4);
           }
         } else if(mine) {
           let tip=this.note;
@@ -226,6 +220,7 @@
       }
     },
     down:function(p) {
+      this.audio.start();
       if(this.gesture) return false;
       if(this.r.phase==='over' && !this.modal) return false;
       const b=this.hot.find(item=>contains(item,p));
@@ -254,9 +249,10 @@
       for(let i=Math.min(end,drag.start);i<=Math.max(end,drag.start);i++) {
         if(adding) selection.add(ids[i]);else selection.delete(ids[i]);
       }
-      this.select(selection);this.sound(1);
+      this.select(selection);this.audio.effect(1);
     },
     up:function(p) {
+      this.audio.start();
       const b=this.gesture;this.gesture=null;
       if(!b?.id) return;
       if(contains(b,p)) this.invoke(b.id);
@@ -274,10 +270,10 @@
         this.number++;this.deal((r.first+1)%3);return;
       }
       if (id==='help'||id==='reset') {this.open(id);return;}
-      if (id==='sound'||id==='mute') {this.muted=!this.muted;save('muted',this.muted);}
+      if (id==='sound'||id==='mute') {this.audio.toggle();save('muted',this.audio.muted);}
       if (id==='count') this.counter=!this.counter;
       if (id==='auto') {this.auto=!this.auto;this.delay=.52;this.selected.clear();this.layoutHand('select');}
-      this.sound(4);
+      this.audio.effect(4);
       if (!r.turn && !this.auto) {
         if (id.startsWith('bid')) {this.step(Number(id.at(-1)));return;}
         if (id==='pass') {this.step([]);return;}
@@ -296,16 +292,25 @@
       this.drawHUD();
     },
     step:function(value) {
-      const r=this.r, bidding=r.phase==='bid', seat=r.turn;
+      const r=this.r, bidding=r.phase==='bid', seat=r.turn, base=r.base;
       if(!(bidding?r.bid(value):r.play(value))) return false;
       if(!seat || bidding) this.selected.clear();
-      if(!bidding && value.length) this.sound(2);
-      if(bidding && r.phase==='play') this.sound(0);
+      if(bidding) {
+        this.audio.say(seat,(base?'raise':'bid')+value);
+        if(r.phase==='play') {
+          this.audio.effect(0);
+          this.audio.say(r.landlord,'landlord');
+        }
+      } else if(value.length) {
+        this.audio.effect(2);
+        const {type,high}=r.actions[seat];
+        this.audio.say(seat,['single','pair','triple'].includes(type) ? type+high : type);
+      } else this.audio.say(seat,r.passes===1?'pass':'skip');
       this.note='';this.hintIndex=0;
       this.delay=r.phase==='redeal' ? 1.7 : bidding && r.phase==='play' ? 1.25 : this.auto ? .57 : .92;
       if(r.phase==='over') {
         this.auto=false;
-        this.score+=r.scores[0];save('score',this.score);this.sound(3);
+        this.score+=r.scores[0];save('score',this.score);this.audio.effect(3);
         this.scheduleOnce(()=>this.open('over'),.74);
       }
       this.layoutHand(bidding?'kitty':'move');this.drawHUD();
@@ -315,7 +320,7 @@
       const r=this.r;
       if(this.modal || this.gesture || r.phase==='over' || (r.phase!=='redeal' && !this.auto && r.turn===0)) return;
       this.delay-=Math.min(dt,.15);
-      if(this.delay>0)return;
+      if(this.delay>0 || this.audio.speaking) return;
       if(r.phase==='redeal') {
         const running=this.auto;
         this.deal((r.first+1)%3);this.auto=running;this.drawHUD();return;
@@ -340,7 +345,7 @@
         }
         if(which==='help') {
           title(g,m,y+70,'玩法说明');
-          const lines=[['叫分','每人 17 张，留 3 张底牌。按顺序叫更高分或不叫。'],
+          const lines=[['叫分','每人 17 张，留 3 张底牌。加分抢地主，也可放弃。'],
             ['','最高分者为地主，获得底牌并先出。全不叫则重发。'],
             ['牌序','大王 ＞ 小王 ＞ 2 ＞ A ＞ K … ＞ 4 ＞ 3，不比花色。'],
             ['牌型','单张、对子、三张、三带一、三带一对、四带二或两对。'],

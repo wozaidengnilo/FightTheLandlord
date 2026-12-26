@@ -140,7 +140,7 @@ const Landlord = (() => {
     }
     bid(value) {
       if (this.phase !== 'bid' || ![0,1,2,3].includes(value) || (value && value <= this.base)) return false;
-      this.actions[this.turn] = value ? `${value} 分` : '不叫';
+      this.actions[this.turn] = value ? `${value} 分` : this.base ? '不抢' : '不叫';
       if (value) { this.base = value; this.landlord = this.turn; }
       this.bidCount++;
       if (value === 3 || this.bidCount === 3) {
